@@ -4,8 +4,10 @@ import android.content.Context
 import com.example.R
 import com.example.data.firebase.OperationType
 import com.example.data.firebase.handleFirestoreError
+import com.example.data.model.Membership
 import com.example.data.model.PlatformActivity
 import com.example.data.model.School
+import com.example.data.model.SchoolInvite
 import com.example.data.model.SchoolStatus
 import com.example.data.model.SubscriptionPlan
 import com.example.data.model.SubscriptionStatus
@@ -425,6 +427,129 @@ class SuperAdminRepository(
                     "updatedAt" to FieldValue.serverTimestamp(),
                 )
             ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    fun observeSchoolAdmins(): Flow<List<Membership>> = flow {
+        val uid = requireUid()
+        val path = "memberships"
+        emitAll(
+            db.collection(path)
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.toObjects(Membership::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        .filter { it.role == UserRole.SCHOOL_ADMIN.name }
+                        .sortedBy { it.userEmail.lowercase() }
+                }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val toLog = firestoreError ?: (error as? Exception)
+                    if (toLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(toLog, OperationType.LIST, path)
+                    }
+                    emit(emptyList())
+                }
+        )
+    }
+
+    fun observeSchoolAdminInvites(): Flow<List<SchoolInvite>> = flow {
+        val uid = requireUid()
+        val path = "school_invites"
+        emitAll(
+            db.collection(path)
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.toObjects(SchoolInvite::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        .filter { it.role == UserRole.SCHOOL_ADMIN.name && it.status == "PENDING" }
+                        .sortedBy { it.email.lowercase() }
+                }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val toLog = firestoreError ?: (error as? Exception)
+                    if (toLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(toLog, OperationType.LIST, path)
+                    }
+                    emit(emptyList())
+                }
+        )
+    }
+
+    suspend fun revokeAdminInvite(invite: SchoolInvite): Result<Unit> {
+        val docPath = "school_invites/${invite.id}"
+        return try {
+            val uid = requireUid()
+            require(invite.id.isNotBlank()) { "Missing invite ID" }
+            val activityRef = db.collection("platform_activity").document()
+            db.runBatch { batch ->
+                batch.update(
+                    db.collection("school_invites").document(invite.id),
+                    mapOf(
+                        "status" to "REVOKED",
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )
+                )
+                batch.set(
+                    activityRef,
+                    mapOf(
+                        "action" to "REVOKE_ADMIN_INVITE",
+                        "schoolId" to invite.schoolId,
+                        "schoolName" to invite.schoolName,
+                        "summary" to "Revoked School Admin invite for ${invite.email}",
+                        "actorUid" to uid,
+                        "actorEmail" to currentEmail().take(120),
+                        "createdAt" to FieldValue.serverTimestamp(),
+                    )
+                )
+            }.await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun toggleSchoolAdminMembership(membership: Membership): Result<Unit> {
+        val docPath = "memberships/${membership.id}"
+        return try {
+            val uid = requireUid()
+            require(membership.id.isNotBlank()) { "Missing membership ID" }
+            val nextStatus = if (membership.status == "ACTIVE") "INACTIVE" else "ACTIVE"
+            val activityRef = db.collection("platform_activity").document()
+            db.runBatch { batch ->
+                batch.update(
+                    db.collection("memberships").document(membership.id),
+                    mapOf(
+                        "status" to nextStatus,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )
+                )
+                batch.set(
+                    activityRef,
+                    mapOf(
+                        "action" to "UPDATE_ADMIN_ACCESS",
+                        "schoolId" to membership.schoolId,
+                        "schoolName" to membership.schoolName,
+                        "summary" to "Set School Admin ${membership.userEmail} to $nextStatus",
+                        "actorUid" to uid,
+                        "actorEmail" to currentEmail().take(120),
+                        "createdAt" to FieldValue.serverTimestamp(),
+                    )
+                )
+            }.await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

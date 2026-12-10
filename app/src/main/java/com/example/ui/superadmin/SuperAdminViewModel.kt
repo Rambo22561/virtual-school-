@@ -3,8 +3,10 @@ package com.example.ui.superadmin
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.firebase.unwrapFirestoreMessage
+import com.example.data.model.Membership
 import com.example.data.model.PlatformActivity
 import com.example.data.model.School
+import com.example.data.model.SchoolInvite
 import com.example.data.model.SchoolStatus
 import com.example.data.model.SubscriptionPlan
 import com.example.data.model.SubscriptionStatus
@@ -28,16 +30,33 @@ sealed interface UiState<out T> {
     data class Error(val message: String) : UiState<Nothing>
 }
 
+data class PlanRevenueMetric(
+    val plan: SubscriptionPlan,
+    val schoolCount: Int,
+    val activeSubCount: Int,
+    val monthlyRevenuePkr: Long,
+)
+
 data class SuperAdminDashboardData(
     val schools: List<School>,
     val activities: List<PlatformActivity>,
     val supportRequests: List<SupportRequest>,
     val totalSchools: Int,
     val activeSchools: Int,
+    val inactiveSchools: Int,
+    val activeSubscriptions: Int,
+    val trialSubscriptions: Int,
     val expiredSubscriptions: Int,
+    val pendingSubscriptions: Int,
     val totalStudents: Long,
     val totalTeachers: Long,
     val monthlyRecurringRevenuePkr: Long,
+    val annualProjectedRevenuePkr: Long,
+    val averageRevenuePerSchoolPkr: Long,
+    val openSupportCount: Int,
+    val planMetrics: List<PlanRevenueMetric>,
+    val adminMembershipsBySchool: Map<String, List<Membership>>,
+    val pendingAdminInvitesBySchool: Map<String, List<SchoolInvite>>,
 )
 
 class SuperAdminViewModel(
@@ -55,14 +74,45 @@ class SuperAdminViewModel(
         repository.observeSchools(),
         repository.observePlatformActivity(),
         repository.observeSupportRequests(),
-    ) { schools, activities, tickets ->
+        repository.observeSchoolAdmins(),
+        repository.observeSchoolAdminInvites(),
+    ) { schools, activities, tickets, adminMemberships, adminInvites ->
         val activeSchools = schools.count { it.status == SchoolStatus.ACTIVE.name }
+        val inactiveSchools = schools.count { it.status != SchoolStatus.ACTIVE.name }
+        val activeSubs = schools.count { it.subscriptionStatus == SubscriptionStatus.ACTIVE.name }
+        val trialSubs = schools.count { it.subscriptionStatus == SubscriptionStatus.TRIAL.name }
         val expiredSubs = schools.count { it.subscriptionStatus == SubscriptionStatus.EXPIRED.name }
+        val pendingSubs = schools.count { it.subscriptionStatus == SubscriptionStatus.PENDING_VERIFICATION.name }
         val totalStudents = schools.sumOf { it.studentCount }
         val totalTeachers = schools.sumOf { it.teacherCount }
-        val mrr = schools
-            .filter { it.status == SchoolStatus.ACTIVE.name && it.subscriptionStatus == SubscriptionStatus.ACTIVE.name }
-            .sumOf { it.monthlyFeePkr }
+
+        val revenueGeneratingSchools = schools.filter {
+            it.status == SchoolStatus.ACTIVE.name &&
+                it.subscriptionStatus == SubscriptionStatus.ACTIVE.name
+        }
+        val mrr = revenueGeneratingSchools.sumOf { it.monthlyFeePkr }
+        val arr = mrr * 12L
+        val arpu = if (revenueGeneratingSchools.isNotEmpty()) {
+            mrr / revenueGeneratingSchools.size
+        } else {
+            0L
+        }
+
+        val planMetrics = SubscriptionPlan.entries.map { plan ->
+            val inPlan = schools.filter { it.planEnum == plan }
+            val activeInPlan = inPlan.filter {
+                it.status == SchoolStatus.ACTIVE.name &&
+                    it.subscriptionStatus == SubscriptionStatus.ACTIVE.name
+            }
+            PlanRevenueMetric(
+                plan = plan,
+                schoolCount = inPlan.size,
+                activeSubCount = activeInPlan.size,
+                monthlyRevenuePkr = activeInPlan.sumOf { it.monthlyFeePkr },
+            )
+        }
+
+        val openSupportCount = tickets.count { it.status == SupportStatus.OPEN.name }
 
         UiState.Success(
             SuperAdminDashboardData(
@@ -71,10 +121,20 @@ class SuperAdminViewModel(
                 supportRequests = tickets,
                 totalSchools = schools.size,
                 activeSchools = activeSchools,
+                inactiveSchools = inactiveSchools,
+                activeSubscriptions = activeSubs,
+                trialSubscriptions = trialSubs,
                 expiredSubscriptions = expiredSubs,
+                pendingSubscriptions = pendingSubs,
                 totalStudents = totalStudents,
                 totalTeachers = totalTeachers,
                 monthlyRecurringRevenuePkr = mrr,
+                annualProjectedRevenuePkr = arr,
+                averageRevenuePerSchoolPkr = arpu,
+                openSupportCount = openSupportCount,
+                planMetrics = planMetrics,
+                adminMembershipsBySchool = adminMemberships.groupBy { it.schoolId },
+                pendingAdminInvitesBySchool = adminInvites.groupBy { it.schoolId },
             )
         ) as UiState<SuperAdminDashboardData>
     }
@@ -210,6 +270,27 @@ class SuperAdminViewModel(
                 .onFailure {
                     _isSubmitting.value = false
                     _feedbackMessage.value = unwrapFirestoreMessage(it, "Failed to send invite.")
+                }
+        }
+    }
+
+    fun revokeAdminInvite(invite: SchoolInvite) {
+        viewModelScope.launch {
+            repository.revokeAdminInvite(invite)
+                .onSuccess { _feedbackMessage.value = "Revoked invite for ${invite.email}." }
+                .onFailure { _feedbackMessage.value = unwrapFirestoreMessage(it, "Failed to revoke invite.") }
+        }
+    }
+
+    fun toggleAdminMembership(membership: Membership) {
+        viewModelScope.launch {
+            repository.toggleSchoolAdminMembership(membership)
+                .onSuccess {
+                    val verb = if (membership.status == "ACTIVE") "suspended" else "restored"
+                    _feedbackMessage.value = "Admin ${membership.userEmail} $verb."
+                }
+                .onFailure {
+                    _feedbackMessage.value = unwrapFirestoreMessage(it, "Failed to update admin access.")
                 }
         }
     }

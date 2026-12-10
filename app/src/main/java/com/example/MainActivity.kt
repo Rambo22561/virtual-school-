@@ -252,6 +252,8 @@ private fun AuthenticatedRoot(
                             onToggleSchoolStatus = superAdminVm::toggleSchoolStatus,
                             onUpdateSubscription = superAdminVm::updateSubscription,
                             onInviteAdmin = superAdminVm::inviteSchoolAdmin,
+                            onRevokeAdminInvite = superAdminVm::revokeAdminInvite,
+                            onToggleAdminMembership = superAdminVm::toggleAdminMembership,
                             onUpdateSupportTicket = superAdminVm::updateSupportTicket,
                             onSignOut = onSignOut,
                         )
