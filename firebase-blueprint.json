@@ -1,0 +1,296 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile synchronized from Google Sign-In.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "email": { "type": "string", "description": "Verified Google account email." },
+        "displayName": { "type": "string", "description": "Full display name." },
+        "photoUrl": { "type": "string", "description": "Optional profile avatar URL." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["userId", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "SuperAdminRecord": {
+      "title": "SuperAdminRecord",
+      "description": "Authorized SaaS platform owner record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "createdAt"]
+    },
+    "School": {
+      "title": "School",
+      "description": "Isolated private school tenant with branding, subscription, and contact configuration.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "code": { "type": "string" },
+        "primaryColorHex": { "type": "string" },
+        "secondaryColorHex": { "type": "string" },
+        "address": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "logoBase64": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "INACTIVE"] },
+        "subscriptionPlan": { "type": "string", "enum": ["STARTER", "STANDARD", "PROFESSIONAL", "ENTERPRISE"] },
+        "subscriptionStatus": { "type": "string", "enum": ["ACTIVE", "TRIAL", "EXPIRED", "PENDING_VERIFICATION"] },
+        "studentLimit": { "type": "integer" },
+        "monthlyFeePkr": { "type": "integer" },
+        "subscriptionStartMillis": { "type": "integer" },
+        "subscriptionExpiryMillis": { "type": "integer" },
+        "studentCount": { "type": "integer" },
+        "teacherCount": { "type": "integer" },
+        "classCount": { "type": "integer" },
+        "adminUids": { "type": "array" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name", "code", "primaryColorHex", "secondaryColorHex", "address", "phone", "email",
+        "status", "subscriptionPlan", "subscriptionStatus", "studentLimit", "monthlyFeePkr",
+        "subscriptionStartMillis", "subscriptionExpiryMillis", "studentCount", "teacherCount",
+        "classCount", "adminUids", "createdByUid", "createdAt", "updatedAt"
+      ]
+    },
+    "Membership": {
+      "title": "Membership",
+      "description": "Verified school membership linking a user UID to a schoolId and role.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "schoolId": { "type": "string" },
+        "schoolName": { "type": "string" },
+        "role": { "type": "string", "enum": ["SCHOOL_ADMIN", "TEACHER", "PARENT", "STUDENT"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "INACTIVE"] },
+        "inviteId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userEmail", "schoolId", "schoolName", "role", "status", "createdAt", "updatedAt"]
+    },
+    "SchoolInvite": {
+      "title": "SchoolInvite",
+      "description": "Admin-issued invitation allowing a verified email to claim a school role.",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string" },
+        "schoolName": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["SCHOOL_ADMIN", "TEACHER", "PARENT", "STUDENT"] },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "REVOKED"] },
+        "invitedByUid": { "type": "string" },
+        "adminUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolId", "schoolName", "email", "role", "status", "invitedByUid", "adminUids", "createdAt", "updatedAt"]
+    },
+    "SchoolClass": {
+      "title": "SchoolClass",
+      "description": "Class and section within a school supporting Playgroup through Grade 12.",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string" },
+        "gradeLevel": { "type": "string" },
+        "section": { "type": "string" },
+        "academicYear": { "type": "string" },
+        "classTeacherName": { "type": "string" },
+        "subjectsSummary": { "type": "string" },
+        "adminUids": { "type": "array" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolId", "gradeLevel", "section", "academicYear", "classTeacherName", "subjectsSummary", "adminUids", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Student record isolated inside a specific school.",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string" },
+        "admissionNumber": { "type": "string" },
+        "fullName": { "type": "string" },
+        "guardianName": { "type": "string" },
+        "dateOfBirth": { "type": "string" },
+        "gender": { "type": "string", "enum": ["MALE", "FEMALE", "OTHER"] },
+        "gradeLevel": { "type": "string" },
+        "section": { "type": "string" },
+        "parentPhone": { "type": "string" },
+        "parentEmail": { "type": "string" },
+        "parentUid": { "type": "string" },
+        "studentUid": { "type": "string" },
+        "address": { "type": "string" },
+        "admissionDate": { "type": "string" },
+        "previousRecord": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "INACTIVE"] },
+        "adminUids": { "type": "array" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "schoolId", "admissionNumber", "fullName", "guardianName", "dateOfBirth", "gender",
+        "gradeLevel", "section", "parentPhone", "parentEmail", "address", "admissionDate",
+        "previousRecord", "status", "adminUids", "createdByUid", "createdAt", "updatedAt"
+      ]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Teacher record isolated inside a specific school.",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "qualification": { "type": "string" },
+        "assignedSubjects": { "type": "string" },
+        "assignedClasses": { "type": "string" },
+        "joiningDate": { "type": "string" },
+        "employmentStatus": { "type": "string", "enum": ["ACTIVE", "ON_LEAVE", "INACTIVE"] },
+        "teacherUid": { "type": "string" },
+        "adminUids": { "type": "array" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "schoolId", "fullName", "phone", "email", "qualification", "assignedSubjects",
+        "assignedClasses", "joiningDate", "employmentStatus", "adminUids", "createdByUid",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "School-wide or class-specific announcement.",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "targetRole": { "type": "string", "enum": ["ALL", "TEACHERS", "PARENTS", "STUDENTS"] },
+        "targetClass": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorRole": { "type": "string" },
+        "adminUids": { "type": "array" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "schoolId", "title", "body", "targetRole", "targetClass", "authorName",
+        "authorRole", "adminUids", "createdByUid", "createdAt", "updatedAt"
+      ]
+    },
+    "SchoolAuditLog": {
+      "title": "SchoolAuditLog",
+      "description": "Immutable school-level audit log entry.",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string" },
+        "action": { "type": "string" },
+        "entityType": { "type": "string" },
+        "entityId": { "type": "string" },
+        "summary": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "adminUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolId", "action", "entityType", "entityId", "summary", "actorUid", "actorEmail", "adminUids", "createdAt"]
+    },
+    "PlatformActivity": {
+      "title": "PlatformActivity",
+      "description": "Immutable SaaS platform activity log for Super Admin.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string" },
+        "schoolId": { "type": "string" },
+        "schoolName": { "type": "string" },
+        "summary": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "schoolId", "schoolName", "summary", "actorUid", "actorEmail", "createdAt"]
+    },
+    "SupportRequest": {
+      "title": "SupportRequest",
+      "description": "School support ticket managed by Super Admin.",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string" },
+        "schoolName": { "type": "string" },
+        "requesterUid": { "type": "string" },
+        "requesterEmail": { "type": "string" },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "RESOLVED"] },
+        "adminNotes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolId", "schoolName", "requesterUid", "requesterEmail", "subject", "message", "status", "adminNotes", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profiles."
+    },
+    "/super_admins/{userId}": {
+      "schema": { "$ref": "#/entities/SuperAdminRecord" },
+      "description": "Authorized Super Admin records."
+    },
+    "/schools/{schoolId}": {
+      "schema": { "$ref": "#/entities/School" },
+      "description": "Multi-tenant school documents."
+    },
+    "/memberships/{membershipId}": {
+      "schema": { "$ref": "#/entities/Membership" },
+      "description": "User-to-school role memberships."
+    },
+    "/school_invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/SchoolInvite" },
+      "description": "Email invitations for school roles."
+    },
+    "/schools/{schoolId}/classes/{classId}": {
+      "schema": { "$ref": "#/entities/SchoolClass" },
+      "description": "Tenant-isolated classes and sections."
+    },
+    "/schools/{schoolId}/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Tenant-isolated student records."
+    },
+    "/schools/{schoolId}/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/Teacher" },
+      "description": "Tenant-isolated teacher records."
+    },
+    "/schools/{schoolId}/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Tenant-isolated announcements."
+    },
+    "/schools/{schoolId}/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/SchoolAuditLog" },
+      "description": "Tenant-isolated immutable audit logs."
+    },
+    "/platform_activity/{activityId}": {
+      "schema": { "$ref": "#/entities/PlatformActivity" },
+      "description": "Platform-wide immutable Super Admin activity log."
+    },
+    "/support_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/SupportRequest" },
+      "description": "Support tickets from schools to Super Admin."
+    }
+  }
+}

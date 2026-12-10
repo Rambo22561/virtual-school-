@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">CampusGrid</string>
+    <string name="app_tagline">Multi-School Management Platform</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="super_admin_title">Platform Console</string>
+    <string name="add_school">Add School</string>
+    <string name="school_branding">School Branding</string>
+    <string name="open_school">Open School</string>
+    <string name="upload_logo">Upload Logo</string>
+    <string name="remove_logo">Remove Logo</string>
+</resources>
